@@ -29,15 +29,24 @@ const MIN_WORDS = {
   eiken_2: 80,
   eiken_pre2: 50,
   eiken_3: 25,
+  eiken_pre2plus: 50,
+  university: 50,
+  high_school: 15,
+  diary: 5,
+  teap: 150,
+  gtec: 30,
+  cambridge_b2: 140,
+  duolingo: 50,
+  pte: 200,
   ielts: 150,
-  toefl: 100,
+  toefl: 80,
   business_email: 20
 };
-const minWords = MIN_WORDS[currentMode] || MIN_WORDS.general;
+let minWords = MIN_WORDS[currentMode] || MIN_WORDS.general;
 
 // 目安の上限語数（超えても送信できます）
-const MAX_WORDS = { eiken_1: 240, eiken_pre1: 150, eiken_2: 100, eiken_pre2: 60, eiken_3: 35 };
-const maxWords = MAX_WORDS[currentMode];
+const MAX_WORDS = { eiken_1: 240, eiken_pre1: 150, eiken_2: 100, eiken_pre2: 60, eiken_pre2plus: 60, cambridge_b2: 190, pte: 300, eiken_3: 35 };
+let maxWords = MAX_WORDS[currentMode];
 
 // 入力中の英文は、このブラウザに保存します（全モード共通）
 const DRAFT_KEY = "grammar-check-draft";
@@ -45,6 +54,142 @@ const inputMessage = document.getElementById("input-message");
 
 // ひらがな・カタカナ・漢字・全角文字
 const JAPANESE = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+// 要約問題があるモード [最低語数, 上限語数]
+const SUMMARY = {
+  eiken_1: [90, 110],
+  eiken_pre1: [60, 70],
+  eiken_2: [45, 55],
+  eiken_pre2plus: [25, 35],
+  teap: [60, 75]
+};
+// 問題文を入れられないモード
+const NO_QUESTION = ["general", "business_email", "diary"];
+const MIN_SOURCE_WORDS = 30;
+const EXTRA_KEY = "grammar-check-extra:" + currentMode;
+
+// 大学・高校受験は、問題文だけ日本語も使える
+const JAPANESE_QUESTION = ["university", "high_school"].includes(currentMode);
+let extraReading = 0;
+const essayLimits = [minWords, maxWords];
+const hasQuestion = !NO_QUESTION.includes(currentMode);
+let task = "essay";
+let extra = null;
+
+function imageButton(target) {
+  return `<label class="extra-image">画像から読み取る<input type="file" accept="image/*" data-target="${target}" hidden></label>
+      <span class="extra-status" id="${target}-status" aria-live="polite"></span>`;
+}
+
+// 問題文・元の英文を画像から読み取る
+async function readIntoField(file, field) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const status = document.getElementById(field.id + "-status");
+  const lang = field === questionInput && JAPANESE_QUESTION ? "jpn+eng" : "eng";
+  status.textContent = "読み取っています...";
+  extraReading++;
+  updateWordCount();
+  try {
+    const result = await Tesseract.recognize(file, lang);
+    const extracted = result.data.text.trim();
+    if (extracted) {
+      field.value = field.value ? field.value + "\n" + extracted : extracted;
+      status.textContent = "読み取りました。間違いがあれば直してください。";
+    } else {
+      status.textContent = "文字が見つかりませんでした。";
+    }
+  } catch (err) {
+    console.error(err);
+    status.textContent = "画像を読み取れませんでした。もう一度お試しください。";
+  } finally {
+    extraReading--;
+    updateWordCount();
+  }
+}
+
+// 問題文・要約の元の文の入力欄を作る
+if (hasQuestion) {
+  extra = document.createElement("div");
+  extra.className = "extra";
+  extra.innerHTML = `
+    ${SUMMARY[currentMode] ? `
+    <div class="task-switch" role="group" aria-label="問題の種類">
+      <button type="button" data-task="essay" aria-pressed="true">意見を書く</button>
+      <button type="button" data-task="summary" aria-pressed="false">要約する</button>
+    </div>` : ""}
+    <details id="question-box">
+      <summary>問題文を追加する（任意）</summary>
+      <p>入れると、問題に答えているかも確認できます。</p>
+      <textarea id="question-input" aria-label="問題文" placeholder="${JAPANESE_QUESTION ? "問題文を貼り付けてください（日本語も使えます）" : "英語の問題文を貼り付けてください"}"></textarea>
+      ${imageButton("question-input")}
+    </details>
+    <div id="source-box" hidden>
+      <label for="source-input">要約する元の英文</label>
+      <textarea id="source-input" placeholder="要約のもとになる英文を貼り付けてください"></textarea>
+      ${imageButton("source-input")}
+    </div>
+    <label for="text-input">あなたの英文</label>`;
+  textInput.before(extra);
+}
+
+const questionInput = document.getElementById("question-input");
+const sourceInput = document.getElementById("source-input");
+const modeBadge = document.querySelector(".mode-badge");
+const essayBadge = modeBadge ? modeBadge.textContent : "";
+
+function setTask(next) {
+  task = next;
+  const summary = task === "summary";
+  [minWords, maxWords] = summary ? SUMMARY[currentMode] : essayLimits;
+  extra.querySelectorAll("[data-task]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.task === task)));
+  document.getElementById("question-box").hidden = summary;
+  document.getElementById("source-box").hidden = !summary;
+  if (modeBadge) {
+    modeBadge.textContent = summary ? `要約（${currentMode.startsWith("eiken") ? "指定" : "目安"}: ${minWords}〜${maxWords}語）` : essayBadge;
+  }
+}
+
+function saveExtra() {
+  if (!hasQuestion) return;
+  try {
+    localStorage.setItem(EXTRA_KEY, JSON.stringify({ task, question: questionInput.value, source: sourceInput.value }));
+  } catch (err) {
+    // 保存できなくても使えるようにする
+  }
+}
+
+function loadExtra() {
+  if (!hasQuestion) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXTRA_KEY));
+    if (!saved) return;
+    questionInput.value = saved.question || "";
+    sourceInput.value = saved.source || "";
+    document.getElementById("question-box").open = !!saved.question;
+    if (saved.task === "summary" && SUMMARY[currentMode]) setTask("summary");
+  } catch (err) {
+    // 読み込めない場合は空欄から始める
+  }
+}
+
+// 送信できない理由（問題文・元の文）。なければ空文字
+function extraProblem() {
+  if (!hasQuestion) return "";
+  const value = task === "summary" ? sourceInput.value : questionInput.value;
+  const name = task === "summary" ? "元の英文" : "問題文";
+  if (JAPANESE.test(value) && (task === "summary" || !JAPANESE_QUESTION)) return `${name}は半角の英語で入力してください。`;
+  if (task === "summary" && countWords(value) < MIN_SOURCE_WORDS) return `要約する元の英文を${MIN_SOURCE_WORDS}語以上入力してください。`;
+  return "";
+}
+
+// 送る文章（問題文などがあれば一緒に送る）
+function buildText(answer) {
+  if (task === "summary") {
+    return `[Task: Summarize the source text]\n[Source text]\n${sourceInput.value.trim()}\n\n[Student's summary]\n${answer}`;
+  }
+  const question = hasQuestion ? questionInput.value.trim() : "";
+  return question ? `[Question]\n${question}\n\n[Student's answer]\n${answer}` : answer;
+}
 
 function countWords(text) {
   return text.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
@@ -65,24 +210,31 @@ fetch("https://api.ipify.org?format=json")
 function updateWordCount() {
   const words = countWords(textInput.value);
   const hasJapanese = JAPANESE.test(textInput.value);
-  const ready = !hasJapanese && words >= minWords;
+  const problem = extraProblem();
+  const ready = !hasJapanese && !problem && words >= minWords;
 
   wordCountEl.textContent = words < minWords ? `${words} / ${minWords}語` : `${words}語`;
 
   if (hasJapanese) {
     inputMessage.textContent = "日本語や全角文字は使えません。半角の英語で入力してください。";
+  } else if (problem) {
+    inputMessage.textContent = problem;
   } else if (ready) {
     inputMessage.textContent = maxWords && words > maxWords
-      ? `目安の上限（${maxWords}語）を超えています。このままでもチェックできます。`
+      ? task === "summary" && currentMode.startsWith("eiken")
+        ? `指定の${minWords}〜${maxWords}語を超えています。本番では減点されるおそれがあるので、${words - maxWords}語減らすことをおすすめします。`
+        : `目安の上限（${maxWords}語）を超えています。このままでもチェックできます。`
       : "チェックできます。";
   } else if (words === 0) {
     inputMessage.textContent = `英語で${minWords}語以上入力すると、チェックできます。`;
   } else {
     inputMessage.textContent = `あと${minWords - words}語でチェックできます。`;
   }
-  inputMessage.classList.toggle("error", hasJapanese);
-  submitBtn.disabled = !ready || isReading || isSending;
+  const overSpecified = task === "summary" && currentMode.startsWith("eiken") && words > maxWords;
+  inputMessage.classList.toggle("error", hasJapanese || problem.includes("半角") || overSpecified);
+  submitBtn.disabled = !ready || isReading || isSending || extraReading > 0;
   saveDraft();
+  saveExtra();
 }
 
 function saveDraft() {
@@ -120,6 +272,26 @@ textInput.addEventListener("input", () => {
   }
   updateWordCount();
 });
+if (hasQuestion) {
+  [questionInput, sourceInput].forEach(el => {
+    el.addEventListener("input", updateWordCount);
+    el.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+  });
+  extra.querySelectorAll("input[data-target]").forEach(input => input.addEventListener("change", (e) => {
+    readIntoField(e.target.files[0], document.getElementById(input.dataset.target));
+    e.target.value = "";
+  }));
+  extra.querySelectorAll("[data-task]").forEach(b => b.addEventListener("click", () => {
+    setTask(b.dataset.task);
+    updateWordCount();
+  }));
+}
+loadExtra();
 loadDraft();
 updateWordCount();
 // 「戻る」で表示したときも最新の下書きにする
@@ -224,7 +396,12 @@ window.addEventListener("paste", (e) => {
   if (!items) return;
   for (const item of items) {
     if (item.type.startsWith("image/")) {
-      runOCR(item.getAsFile());
+      const active = document.activeElement;
+      if (hasQuestion && (active === questionInput || active === sourceInput)) {
+        readIntoField(item.getAsFile(), active);
+      } else {
+        runOCR(item.getAsFile());
+      }
       break;
     }
   }
@@ -251,7 +428,7 @@ copyBtn.addEventListener("click", async () => {
 
 submitBtn.addEventListener("click", async () => {
   const text = textInput.value.trim();
-  if (JAPANESE.test(text) || countWords(text) < minWords || isReading || isSending) return;
+  if (JAPANESE.test(text) || extraProblem() || countWords(text) < minWords || extraReading > 0 || isReading || isSending) return;
 
   isSending = true;
   submitBtn.disabled = true;
@@ -265,7 +442,8 @@ submitBtn.addEventListener("click", async () => {
     const res = await fetch(GAS_URL, {
       method: "POST",
       body: JSON.stringify({
-        text: text,
+        text: buildText(text),
+        task: task,
         mode: currentMode,
         sourceType: usedOCR ? "ocr" : "text",
         client: getClientInfo()

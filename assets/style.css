@@ -718,3 +718,105 @@ body.home {
 .pick.current strong {
   color: #ffffff;
 }
+
+.others {
+  margin-top: 12px;
+}
+
+.others summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-weight: 700;
+  color: #1e40af;
+}
+
+.extra label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.extra textarea,
+.home .extra textarea {
+  min-height: 100px;
+}
+
+.task-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.task-switch button {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 8px;
+}
+
+.task-switch button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #1e40af;
+  box-shadow: var(--shadow);
+}
+
+#question-box {
+  margin-top: 12px;
+}
+
+#question-box summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #1e40af;
+}
+
+#question-box p {
+  margin: 6px 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* スマホでは見出しを小さくして、入力欄を早く見せる */
+@media (max-width: 480px) {
+  .home header { padding-top: 20px; margin-bottom: 14px; }
+  .home header h1 { font-size: 1.4rem; }
+  .home header .page-title { font-size: 0.98rem; }
+  .home header p { font-size: 0.8rem; line-height: 1.5; }
+  .home header .page-title,
+  .home header p { text-wrap: balance; }
+}
+
+.extra-image {
+  display: inline-block;
+  width: auto;
+  margin: 6px 8px 0 0;
+  padding: 6px 12px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  color: var(--primary);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.extra label.extra-image {
+  display: inline-block;
+  margin: 6px 8px 0 0;
+  font-size: 0.82rem;
+}
+
+.extra-status {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.extra-status {
+  display: block;
+  margin-top: 4px;
+}
