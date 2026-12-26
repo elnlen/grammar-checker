@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>無料AI英文文法チェック＆採点｜英検1級〜3級・IELTS・TOEFL・ビジネスメール対応</title>
+  <meta name="description" content="文字入力や画像の読み取りで英文を無料チェック。英検（1級・準1級・2級・準2級・3級）、IELTS、TOEFL、ビジネスメールの採点基準に準拠したAI添削・スコア目安・解説を即座に表示します。">
+  <link rel="canonical" href="https://elnlen.github.io/grammar-check/">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+</head>
+<body class="home" data-default-mode="general">
+
+  <div class="container">
+    <header>
+      <h1><a href="index.html" class="site-title-link">English Grammar Check</a></h1>
+      <p>英文を入れるだけで、AIがすぐに添削します。</p>
+    </header>
+
+    <main class="card">
+      <div class="toolbar">
+        <span class="mode-badge">汎用英文チェック</span>
+        <div class="word-count" id="word-count">0語</div>
+      </div>
+
+      <textarea id="text-input" placeholder="チェックしたい英文を入力してください（日本語は使えません）"></textarea>
+
+      <p id="input-message" aria-live="polite"></p>
+
+      <div class="ocr-controls">
+        <label class="dropzone" id="dropzone" for="image-input">
+          <input type="file" id="image-input" accept="image/*">
+          <span class="for-pc">画像をここにドラッグ＆ドロップ、クリックして選択、または Ctrl+V で貼り付け（文字を自動で読み取ります）</span>
+          <span class="for-touch">画像を選ぶ</span>
+        </label>
+        <label class="btn-camera" for="camera-input">
+          <input type="file" id="camera-input" accept="image/*" capture="environment">
+          <span>写真を撮る</span>
+        </label>
+      </div>
+
+      <div id="ocr-status" aria-live="polite"></div>
+
+      <div id="preview-wrapper">
+        <img id="preview-img" alt="選んだ画像">
+      </div>
+
+      <div class="actions">
+        <span class="hint">Ctrl + Enter で送信できます</span>
+        <div class="btn-group">
+          <button type="button" class="btn-primary" id="submit-btn">チェックする</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="card" id="result-card" aria-live="polite">
+      <div class="result-header">
+        <h2 class="result-title">添削結果</h2>
+        <button type="button" class="btn-secondary btn-sm" id="copy-btn" style="display: none;">コピー</button>
+      </div>
+      <div id="result-content" class="markdown-body"></div>
+    </section>
+
+    <section class="modes" aria-labelledby="modes-title">
+      <h2 id="modes-title">目的に合わせて採点する</h2>
+
+      <h3>資格・テスト</h3>
+      <div class="eiken">
+        <p class="eiken-title">英検<span>級を選ぶ</span></p>
+        <div class="grades">
+            <a class="grade" href="eiken-1.html"><strong>1級</strong><span>200〜240語</span><span>32点満点</span></a>
+            <a class="grade" href="eiken-pre1.html"><strong>準1級</strong><span>120〜150語</span><span>16点満点</span></a>
+            <a class="grade" href="eiken-2.html"><strong>2級</strong><span>80〜100語</span><span>16点満点</span></a>
+            <a class="grade" href="eiken-pre2.html"><strong>準2級</strong><span>50〜60語</span><span>16点満点</span></a>
+            <a class="grade" href="eiken-3.html"><strong>3級</strong><span>25〜35語</span><span>16点満点</span></a>
+        </div>
+      </div>
+      <div class="picks">
+          <a class="pick" href="ielts.html"><strong>IELTS</strong><span>Band 0〜9・4観点で評価</span></a>
+          <a class="pick" href="toefl.html"><strong>TOEFL</strong><span>0〜5点で明確さ・トーンを評価</span></a>
+      </div>
+
+      <h3>仕事・ふだん使い</h3>
+      <div class="picks">
+          <a class="pick" href="business-email.html"><strong>ビジネスメール</strong><span>丁寧さのチェックと書き直し</span></a>
+      </div>
+    </section>
+
+    <footer>
+      入力された英文と接続情報（IPアドレス・ブラウザの種類など）は記録されます。
+    </footer>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
