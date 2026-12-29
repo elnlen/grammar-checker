@@ -184,10 +184,6 @@ textarea:focus {
   color: var(--primary);
 }
 
-.dropzone input[type="file"] {
-  display: none;
-}
-
 #ocr-status {
   font-size: 0.85rem;
   color: var(--primary);
@@ -482,10 +478,6 @@ footer {
 
 .btn-camera:hover {
   background: var(--primary-light);
-}
-
-.btn-camera input[type="file"] {
-  display: none;
 }
 
 #input-message {
@@ -819,4 +811,55 @@ body.home {
 .extra-status {
   display: block;
   margin-top: 4px;
+}
+
+/* ファイル選択は見えなくしても、キーボードで操作できるようにする */
+.dropzone input[type="file"],
+.btn-camera input[type="file"],
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.dropzone:focus-within,
+.btn-camera:focus-within,
+.extra-image:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.marked-answer {
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.marked-text {
+  white-space: pre-wrap;
+  line-height: 2.1;
+}
+
+button.fix {
+  display: inline;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.fix del { color: #b91c1c; background: #fee2e2; }
+.fix ins { color: #166534; background: #dcfce7; text-decoration: none; }
+
+.fix-note {
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }

@@ -21,6 +21,16 @@ let lastRawReply = "";
 let isReading = false;
 let isSending = false;
 
+// チェック済みの内容と結果（モードごとに直近20件）
+const SENT_KEY = "grammar-check-sent:" + (document.body.dataset.defaultMode || "general");
+let sentLog = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(SENT_KEY));
+  if (Array.isArray(saved)) sentLog = saved;
+} catch (err) {
+  // 読み込めない場合は、この画面を開いている間だけ覚える
+}
+
 // 送信に必要な最低語数
 const MIN_WORDS = {
   general: 5,
@@ -77,7 +87,7 @@ let task = "essay";
 let extra = null;
 
 function imageButton(target) {
-  return `<label class="extra-image">画像から読み取る<input type="file" accept="image/*" data-target="${target}" hidden></label>
+  return `<label class="extra-image">画像から読み取る<input type="file" accept="image/*" data-target="${target}" class="visually-hidden"></label>
       <span class="extra-status" id="${target}-status" aria-live="polite"></span>`;
 }
 
@@ -207,6 +217,11 @@ fetch("https://api.ipify.org?format=json")
   .then(data => { clientIP = data.ip || "unavailable"; })
   .catch(() => { clientIP = "unavailable"; });
 
+// 空白や改行だけの違いは、同じ内容とみなす
+function sentKey() {
+  return buildText(textInput.value.trim()).replace(/\s+/g, " ").trim();
+}
+
 function updateWordCount() {
   const words = countWords(textInput.value);
   const hasJapanese = JAPANESE.test(textInput.value);
@@ -232,7 +247,19 @@ function updateWordCount() {
   }
   const overSpecified = task === "summary" && currentMode.startsWith("eiken") && words > maxWords;
   inputMessage.classList.toggle("error", hasJapanese || problem.includes("半角") || overSpecified);
-  submitBtn.disabled = !ready || isReading || isSending || extraReading > 0;
+  const key = sentKey();
+  const done = ready && !isSending && sentLog.find(item => item.key === key);
+  if (done) {
+    inputMessage.textContent = "この内容はチェック済みです。書き直すと、もう一度チェックできます。";
+    if (lastRawReply !== done.reply) {
+      lastRawReply = done.reply;
+      resultContent.innerHTML = renderMarkdown(done.reply);
+      showMarkedAnswer(done.reply, textInput.value.trim());
+      resultCard.style.display = "block";
+      copyBtn.style.display = "inline-block";
+    }
+  }
+  submitBtn.disabled = !ready || !!done || isReading || isSending || extraReading > 0;
   saveDraft();
   saveExtra();
 }
@@ -322,6 +349,50 @@ function renderMarkdown(markdownText) {
   return DOMPurify.sanitize(rawHtml);
 }
 
+// 結果の「直すところ」を読み取り、元の英文の中の位置を探す
+function findFixes(reply, answer) {
+  const found = [];
+  const pattern = /^\d+\. (.+?) → \*\*(.+?)\*\*[ \t]*\n\n[ \t]+(.+)$/gm;
+  for (const [, original, corrected, reason] of reply.matchAll(pattern)) {
+    const start = answer.indexOf(original);
+    const end = start + original.length;
+    if (start < 0 || found.some(f => start < f.end && end > f.start)) continue;
+    found.push({ start, end, original, corrected, reason });
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+// 元の英文に直しを重ねて、結果の先頭に表示する
+function showMarkedAnswer(reply, answer) {
+  const fixes = findFixes(reply, answer);
+  if (!fixes.length) return;
+  const box = document.createElement("div");
+  box.className = "marked-answer";
+  const note = document.createElement("p");
+  note.className = "fix-note";
+  note.setAttribute("aria-live", "polite");
+  note.textContent = "色の付いた部分を押すと、理由が表示されます。";
+  const body = document.createElement("p");
+  body.className = "marked-text";
+  let pos = 0;
+  for (const fix of fixes) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fix";
+    const del = document.createElement("del");
+    del.textContent = fix.original;
+    const ins = document.createElement("ins");
+    ins.textContent = fix.corrected;
+    button.append(del, " ", ins);
+    button.addEventListener("click", () => { note.textContent = fix.reason; });
+    body.append(answer.slice(pos, fix.start), button);
+    pos = fix.end;
+  }
+  body.append(answer.slice(pos));
+  box.append(body, note);
+  resultContent.prepend(box);
+}
+
 async function runOCR(file) {
   if (!file || !file.type.startsWith("image/")) return;
 
@@ -393,7 +464,8 @@ dropzone.addEventListener("drop", (e) => {
 
 window.addEventListener("paste", (e) => {
   const items = e.clipboardData?.items;
-  if (!items) return;
+  // Wordなどから文章をコピーすると画像も一緒に入るので、文字があるときは通常の貼り付けにする
+  if (!items || e.clipboardData.getData("text/plain").trim()) return;
   for (const item of items) {
     if (item.type.startsWith("image/")) {
       const active = document.activeElement;
@@ -428,8 +500,9 @@ copyBtn.addEventListener("click", async () => {
 
 submitBtn.addEventListener("click", async () => {
   const text = textInput.value.trim();
-  if (JAPANESE.test(text) || extraProblem() || countWords(text) < minWords || extraReading > 0 || isReading || isSending) return;
+  if (JAPANESE.test(text) || extraProblem() || countWords(text) < minWords || sentLog.some(item => item.key === sentKey()) || extraReading > 0 || isReading || isSending) return;
 
+  const key = sentKey();
   isSending = true;
   submitBtn.disabled = true;
   submitBtn.textContent = "チェック中...";
@@ -438,9 +511,14 @@ submitBtn.addEventListener("click", async () => {
   resultContent.innerHTML = `<div class="loading-state"><div class="spinner"></div><span>AIが添削しています...</span></div>`;
   scrollToResult();
 
+  // 応答がないまま待ち続けないようにする
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+
   try {
     const res = await fetch(GAS_URL, {
       method: "POST",
+      signal: controller.signal,
       body: JSON.stringify({
         text: buildText(text),
         task: task,
@@ -449,17 +527,40 @@ submitBtn.addEventListener("click", async () => {
         client: getClientInfo()
       })
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    lastRawReply = data.reply || "";
+    if (!data.reply) throw Object.assign(new Error(data.error || "empty reply"), { userMessage: data.error });
+    lastRawReply = data.reply;
+    sentLog = [{ key, reply: data.reply }, ...sentLog].slice(0, 20);
+    try {
+      localStorage.setItem(SENT_KEY, JSON.stringify(sentLog));
+    } catch (err) {
+      // 保存できなくても結果は表示する
+    }
     resultContent.innerHTML = renderMarkdown(lastRawReply);
+    showMarkedAnswer(lastRawReply, text);
     copyBtn.style.display = "inline-block";
     scrollToResult();
   } catch (err) {
     console.error(err);
-    resultContent.innerHTML = `<p class="error-message">チェックできませんでした。インターネット接続を確認して、もう一度お試しください。</p>`;
+    lastRawReply = "";
+    const reason = err.name === "AbortError"
+      ? "時間内に返事がありませんでした。少し待ってから、もう一度お試しください。"
+      : err.userMessage || "チェックできませんでした。インターネット接続を確認して、もう一度お試しください。";
+    resultContent.innerHTML = `<p class="error-message"></p>`;
+    resultContent.firstChild.textContent = reason;
   } finally {
+    clearTimeout(timer);
     isSending = false;
     submitBtn.textContent = "チェックする";
     updateWordCount();
   }
+});
+
+// 自分の英文だけを消す（問題文は残す）
+document.getElementById("clear-btn").addEventListener("click", () => {
+  if (!textInput.value || isReading || !confirm("入力した英文を消しますか？")) return;
+  textInput.value = "";
+  textInput.dispatchEvent(new Event("input"));
+  textInput.focus();
 });
