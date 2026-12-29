@@ -7,9 +7,9 @@
   <meta name="description" content="英検準2級ライティング（50〜60語）の採点基準（内容・構成・語彙・文法／各4点・計16点）に準拠した無料AI添削ツール。">
   <link rel="canonical" href="https://elnlen.github.io/grammar-checker/eiken-pre2.html">
   <link rel="stylesheet" href="assets/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 </head>
 <body class="home" data-default-mode="eiken_pre2">
 
@@ -23,10 +23,13 @@
     <main class="card">
       <div class="toolbar">
         <span class="mode-badge">英検準2級（目安: 50〜60語）</span>
-        <div class="word-count" id="word-count">0語</div>
+        <div class="toolbar-end">
+          <div class="word-count" id="word-count">0語</div>
+          <button type="button" class="btn-secondary btn-sm" id="clear-btn">消去</button>
+        </div>
       </div>
 
-      <textarea id="text-input" placeholder="チェックしたい英文を入力してください（日本語は使えません）"></textarea>
+      <textarea id="text-input" aria-label="あなたの英文" placeholder="チェックしたい英文を入力してください（日本語は使えません）"></textarea>
 
       <p id="input-message" aria-live="polite"></p>
 
@@ -120,6 +123,6 @@
     </footer>
   </div>
 
-  <script src="assets/app.js"></script>
+  <script defer src="assets/app.js"></script>
 </body>
 </html>

@@ -7,9 +7,9 @@
   <meta name="description" content="文字入力や画像の読み取りで英文を無料チェック。英検（1級・準1級・2級・準2級・3級）、IELTS、TOEFL、ビジネスメールの採点基準に準拠したAI添削・スコア目安・解説を即座に表示します。">
   <link rel="canonical" href="https://elnlen.github.io/grammar-checker/">
   <link rel="stylesheet" href="assets/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 </head>
 <body class="home" data-default-mode="general">
 
@@ -22,10 +22,13 @@
     <main class="card">
       <div class="toolbar">
         <span class="mode-badge">汎用英文チェック</span>
-        <div class="word-count" id="word-count">0語</div>
+        <div class="toolbar-end">
+          <div class="word-count" id="word-count">0語</div>
+          <button type="button" class="btn-secondary btn-sm" id="clear-btn">消去</button>
+        </div>
       </div>
 
-      <textarea id="text-input" placeholder="チェックしたい英文を入力してください（日本語は使えません）"></textarea>
+      <textarea id="text-input" aria-label="あなたの英文" placeholder="チェックしたい英文を入力してください（日本語は使えません）"></textarea>
 
       <p id="input-message" aria-live="polite"></p>
 
@@ -108,6 +111,6 @@
     </footer>
   </div>
 
-  <script src="assets/app.js"></script>
+  <script defer src="assets/app.js"></script>
 </body>
 </html>
