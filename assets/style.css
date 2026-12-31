@@ -863,3 +863,8 @@ button.fix {
   font-size: 0.85rem;
   color: var(--text-muted);
 }
+
+header .site-name { font-weight: 700; margin: 0 0 4px; }
+header h1.page-title { font-size: 1.3rem; margin: 4px 0 6px; }
+.home header h1.page-title { color: #ffffff; font-size: clamp(1.3rem, 5vw, 1.8rem); }
+.home header .site-name .site-title-link { font-size: 1rem; }
